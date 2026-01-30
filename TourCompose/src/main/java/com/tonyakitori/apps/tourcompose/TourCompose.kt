@@ -3,13 +3,10 @@ package com.tonyakitori.apps.tourcompose
 import android.util.Log
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,18 +19,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.tonyakitori.apps.tourcompose.TourComposeConstants.BUBBLE_OFFSET_Y_BOTTOM
 import com.tonyakitori.apps.tourcompose.TourComposeConstants.BUBBLE_OFFSET_Y_TOP
 import com.tonyakitori.apps.tourcompose.TourComposeConstants.HORIZONTAL_PADDING
@@ -115,55 +110,30 @@ fun TourCompose(
         tail
     }
 
-    val finalComponentRect = run {
-        val safeDrawingPaddingValues = WindowInsets.safeDrawing.asPaddingValues()
-        val topPadding = with(LocalDensity.current) { safeDrawingPaddingValues.calculateTopPadding().toPx() }
-
-        if (topPadding > 0) {
-            Rect(
-                left = componentRectArea.left,
-                top = componentRectArea.top.minus(topPadding),
-                right = componentRectArea.right,
-                bottom = componentRectArea.bottom.minus(topPadding)
-            )
-        } else {
-            componentRectArea
-        }
-    }
-
     val bubblePositionModifier = with(density) {
         if (spotlightCenterY < screenHeight / 2) {
             Modifier.offset(
-                y = (finalComponentRect.bottom + BUBBLE_OFFSET_Y_BOTTOM.dp.toPx()).toDp()
+                y = (componentRectArea.bottom + BUBBLE_OFFSET_Y_BOTTOM.dp.toPx()).toDp()
             )
         } else {
             Modifier.offset(
-                y = (finalComponentRect.top - (contentSize.height + BUBBLE_OFFSET_Y_TOP.dp.toPx())).toDp()
+                y = (componentRectArea.top - (contentSize.height + BUBBLE_OFFSET_Y_TOP.dp.toPx())).toDp()
             )
         }
     }
 
-    Popup(
-        properties = PopupProperties(
-            focusable = true,
-            // can't be used to draw edge to edge because of bug in compose ui (since compose 1.8.0)
-            // https://issuetracker.google.com/issues/327017902
-            clippingEnabled = true,
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            decorFitsSystemWindows = false,
+            usePlatformDefaultWidth = false,
         ),
-        popupPositionProvider = object : PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: IntRect,
-                windowSize: IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: IntSize
-            ): IntOffset {
-                return IntOffset(
-                    x = 0,
-                    y = screenHeight - popupContentSize.height
-                )
-            }
-        }
     ) {
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.apply {
+            setDimAmount(0f)
+            setWindowAnimations(-1)
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -175,7 +145,7 @@ fun TourCompose(
         ) {
             OverlaySpotlight(
                 modifier = Modifier,
-                componentSelectedRect = finalComponentRect,
+                componentSelectedRect = componentRectArea,
                 isOverflow = isComponentOverflowing,
                 colors = tourComposeProperties.spotlightColors
             )
